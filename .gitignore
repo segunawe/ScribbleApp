@@ -85,6 +85,5 @@ service-account.json
 # Firebase credentials — never commit these
 google-services.json
 GoogleService-Info.plist
-CLAUDE.md
 
 # @end expo-cli
