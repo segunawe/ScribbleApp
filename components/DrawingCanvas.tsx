@@ -1,13 +1,15 @@
-import React, { forwardRef, useImperativeHandle, useRef } from "react";
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 export interface DrawingCanvasRef {
-  setColor: (color: string) => void;
-  setPage:  (uri: string)   => void;
-  undo:     ()              => void;
-  clear:    ()              => void;
-  save:     (bgBase64: string) => void;
+  setColor:  (color: string) => void;
+  setEraser: (on: boolean)   => void;
+  setSize:   (size: number)  => void;
+  setPage:   (uri: string)   => void;
+  undo:      ()              => void;
+  clear:     ()              => void;
+  save:      (bgBase64: string) => void;
 }
 
 interface Props {
@@ -16,8 +18,11 @@ interface Props {
   onSaveData:  (dataUrl: string) => void;
 }
 
-// WebView renders background + canvas — no touch handling inside HTML
-function buildHTML(bgUri: string, size: number) {
+// WebView renders background + canvas — no touch handling inside HTML.
+// The page image is applied via setPage() as a base64 data URI (not a file
+// URI), because the WebView origin is http://localhost and cannot load
+// bundled file:// assets in release builds.
+function buildHTML(size: number) {
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -27,7 +32,6 @@ function buildHTML(bgUri: string, size: number) {
     html, body { width:${size}px; height:${size}px; overflow:hidden; background:#fff; }
     #bg {
       position:absolute; top:0; left:0; width:100%; height:100%;
-      background-image:url('${bgUri}');
       background-size:contain;
       background-repeat:no-repeat;
       background-position:center;
@@ -42,7 +46,7 @@ function buildHTML(bgUri: string, size: number) {
     var canvas   = document.getElementById('c');
     var ctx      = canvas.getContext('2d');
     var penColor = '#1a1a1a';
-    var penSize  = 6;
+    var penSize  = 10;
     var eraser   = false;
     var drawing  = false;
     var strokes  = [];        // committed strokes (each is an array of points + style)
@@ -167,11 +171,22 @@ function buildHTML(bgUri: string, size: number) {
 const DrawingCanvas = forwardRef<DrawingCanvasRef, Props>(({ bgUri, size, onSaveData }, ref) => {
   const webviewRef = useRef<WebView>(null);
   const loadedRef  = useRef(false);
+  const bgRef      = useRef(bgUri);
+  bgRef.current    = bgUri;
 
   const inject = (js: string) => {
     if (!loadedRef.current) return;
     webviewRef.current?.injectJavaScript(`${js}; true;`);
   };
+
+  // Apply the current page image (base64 data URI) to the WebView. Called both
+  // when the page changes and once the WebView finishes loading, so the image
+  // shows regardless of which finishes first.
+  const applyBg = () => {
+    if (bgRef.current) inject(`setPage(${JSON.stringify(bgRef.current)})`);
+  };
+
+  useEffect(() => { applyBg(); }, [bgUri]);
 
   // All touch handling done in React Native — no WebView touch issues
   const panResponder = useRef(
@@ -192,11 +207,13 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, Props>(({ bgUri, size, onSave
   ).current;
 
   useImperativeHandle(ref, () => ({
-    setColor: (color) => inject(`setColor('${color}')`),
-    setPage:  (uri)   => inject(`setPage('${uri}')`),
-    undo:     ()      => inject(`undo()`),
-    clear:    ()      => inject(`clear()`),
-    save:     (bgBase64) => inject(`savePage(${JSON.stringify(bgBase64)})`),
+    setColor:  (color) => inject(`setColor('${color}')`),
+    setEraser: (on)    => inject(`setEraser(${on ? "true" : "false"})`),
+    setSize:   (size)  => inject(`setSize(${size})`),
+    setPage:   (uri)   => inject(`setPage('${uri}')`),
+    undo:      ()      => inject(`undo()`),
+    clear:     ()      => inject(`clear()`),
+    save:      (bgBase64) => inject(`savePage(${JSON.stringify(bgBase64)})`),
   }));
 
   return (
@@ -204,7 +221,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, Props>(({ bgUri, size, onSave
       {/* WebView renders background + canvas — pointer events disabled so RN handles touches */}
       <WebView
         ref={webviewRef}
-        source={{ html: buildHTML(bgUri, size), baseUrl: 'http://localhost' }}
+        source={{ html: buildHTML(size), baseUrl: 'http://localhost' }}
         style={styles.webview}
         scrollEnabled={false}
         bounces={false}
@@ -217,7 +234,7 @@ const DrawingCanvas = forwardRef<DrawingCanvasRef, Props>(({ bgUri, size, onSave
         allowFileAccess
         allowFileAccessFromFileURLs
         allowUniversalAccessFromFileURLs
-        onLoad={() => { loadedRef.current = true; }}
+        onLoad={() => { loadedRef.current = true; applyBg(); }}
         onMessage={(e) => {
           const data = e.nativeEvent.data;
           if (data.startsWith('SAVE:')) {

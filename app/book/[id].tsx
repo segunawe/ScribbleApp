@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Haptics from "expo-haptics";
 import * as FileSystem from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { JSX, useCallback, useMemo, useRef, useState } from "react";
+import React, { JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Dimensions,
@@ -18,6 +19,7 @@ import {
 } from "react-native";
 
 import DrawingCanvas, { DrawingCanvasRef } from "@/components/DrawingCanvas";
+import ParentalGate from "@/components/ParentalGate";
 import { BOOKS } from "@/config/books";
 
 const COLORS = [
@@ -27,6 +29,12 @@ const COLORS = [
   "#34C759",
   "#FF9500",
   "#AF52DE",
+];
+
+const BRUSH_SIZES = [
+  { label: "S", value: 4,  dot: 8  },
+  { label: "M", value: 10, dot: 14 },
+  { label: "L", value: 18, dot: 22 },
 ];
 
 const { width: W } = Dimensions.get("window");
@@ -50,13 +58,23 @@ async function getBgBase64(uri: string): Promise<string> {
 }
 
 export default function BookScreen(): JSX.Element {
-  const { id }  = useLocalSearchParams<{ id: string }>();
+  const { id, page } = useLocalSearchParams<{ id: string; page?: string }>();
   const router  = useRouter();
   const book    = BOOKS.find(b => b.id === id);
 
-  const [pageIndex,  setPageIndex]  = useState(0);
+  // Optional deep-link start page: scribbleapp://book/<id>?page=<n>
+  const initialPage = (() => {
+    const n   = parseInt(String(page ?? "0"), 10);
+    const max = (book?.pages?.length ?? 1) - 1;
+    return Number.isFinite(n) ? Math.min(Math.max(n, 0), Math.max(max, 0)) : 0;
+  })();
+
+  const [pageIndex,  setPageIndex]  = useState(initialPage);
   const [penColor,   setPenColor]   = useState(COLORS[0]);
+  const [isEraser,   setIsEraser]   = useState(false);
+  const [brushSize,  setBrushSize]  = useState(BRUSH_SIZES[1].value);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [gateFileUri, setGateFileUri] = useState<string | null>(null);
 
   const canvasRef = useRef<DrawingCanvasRef>(null);
 
@@ -67,18 +85,32 @@ export default function BookScreen(): JSX.Element {
     [pageIndex, pages]
   );
 
+  // Page illustration as a base64 data URI. The canvas is a WebView whose origin
+  // is http://localhost and cannot load the asset's file:// URI in release
+  // builds (cross-origin), so we load the bytes and hand it a data URI instead.
+  const [bgData, setBgData] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!bgUri) { setBgData(""); return; }
+    getBgBase64(bgUri)
+      .then(data => { if (!cancelled) setBgData(data); })
+      .catch(() => { /* keep previous image on transient failure */ });
+    return () => { cancelled = true; };
+  }, [bgUri]);
+
   // ─── Save ─────────────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (saveStatus === "saving") return;
     setSaveStatus("saving");
     try {
-      const bgBase64 = await getBgBase64(bgUri);
+      const bgBase64 = bgData || await getBgBase64(bgUri);
       canvasRef.current?.save(bgBase64);
     } catch (e) {
       Alert.alert("Oops", "Something went wrong preparing your drawing.");
       setSaveStatus("idle");
     }
-  }, [saveStatus, bgUri]);
+  }, [saveStatus, bgUri, bgData]);
 
   const handleSaveData = useCallback(async (dataUrl: string) => {
     try {
@@ -100,7 +132,7 @@ export default function BookScreen(): JSX.Element {
       "What would you like to do with it?",
       [
         { text: "Save to Photos", onPress: () => saveToPhotos(fileUri) },
-        { text: "Share",          onPress: () => shareDrawing(fileUri)  },
+        { text: "Share",          onPress: () => setGateFileUri(fileUri) },
         { text: "Cancel", style: "cancel", onPress: () => setSaveStatus("idle") },
       ]
     );
@@ -154,25 +186,34 @@ export default function BookScreen(): JSX.Element {
   // ─── Navigation ───────────────────────────────────────────────────────────
   const goBack = useCallback(() => {
     if (pageIndex > 0) {
-      const next = pageIndex - 1;
-      setPageIndex(next);
-      canvasRef.current?.setPage(Image.resolveAssetSource(pages[next]).uri);
+      setPageIndex(pageIndex - 1);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   }, [pageIndex, pages]);
 
   const goNext = useCallback(() => {
     if (pageIndex < pages.length - 1) {
-      const next = pageIndex + 1;
-      setPageIndex(next);
-      canvasRef.current?.setPage(Image.resolveAssetSource(pages[next]).uri);
+      setPageIndex(pageIndex + 1);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   }, [pageIndex, pages]);
 
   const handleColor = useCallback((color: string) => {
     setPenColor(color);
+    setIsEraser(false);
     canvasRef.current?.setColor(color);
+    Haptics.selectionAsync();
+  }, []);
+
+  const handleEraser = useCallback(() => {
+    setIsEraser(true);
+    canvasRef.current?.setEraser(true);
+    Haptics.selectionAsync();
+  }, []);
+
+  const handleSize = useCallback((size: number) => {
+    setBrushSize(size);
+    canvasRef.current?.setSize(size);
     Haptics.selectionAsync();
   }, []);
 
@@ -207,7 +248,7 @@ export default function BookScreen(): JSX.Element {
             {bgUri ? (
               <DrawingCanvas
                 ref={canvasRef}
-                bgUri={bgUri}
+                bgUri={bgData}
                 size={CANVAS_SIZE}
                 onSaveData={handleSaveData}
               />
@@ -245,9 +286,42 @@ export default function BookScreen(): JSX.Element {
                 styles.colorDot,
                 { backgroundColor: color },
                 color === "#1a1a1a" && styles.colorDotDark,
-                penColor === color && styles.colorDotSelected,
+                !isEraser && penColor === color && styles.colorDotSelected,
               ]}
             />
+          ))}
+
+          <TouchableOpacity
+            onPress={handleEraser}
+            style={[styles.eraserBtn, isEraser && styles.eraserBtnSelected]}
+          >
+            <MaterialCommunityIcons
+              name="eraser"
+              size={22}
+              color={isEraser ? "#fff" : "#555"}
+            />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.sizeRow}>
+          {BRUSH_SIZES.map((s) => (
+            <TouchableOpacity
+              key={s.value}
+              onPress={() => handleSize(s.value)}
+              style={[
+                styles.sizeBtn,
+                brushSize === s.value && styles.sizeBtnSelected,
+              ]}
+            >
+              <View
+                style={{
+                  width: s.dot,
+                  height: s.dot,
+                  borderRadius: s.dot / 2,
+                  backgroundColor: brushSize === s.value ? "#fff" : "#555",
+                }}
+              />
+            </TouchableOpacity>
           ))}
         </View>
 
@@ -278,6 +352,20 @@ export default function BookScreen(): JSX.Element {
         </View>
       </View>
 
+      {/* Parental gate — shown before sharing leaves the app */}
+      <ParentalGate
+        visible={gateFileUri !== null}
+        onSuccess={() => {
+          const uri = gateFileUri;
+          setGateFileUri(null);
+          if (uri) shareDrawing(uri);
+        }}
+        onCancel={() => {
+          setGateFileUri(null);
+          setSaveStatus("idle");
+        }}
+      />
+
     </SafeAreaView>
   );
 }
@@ -299,6 +387,11 @@ const styles = StyleSheet.create({
   colorDot:   { width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: "transparent" },
   colorDotDark: { borderColor: "#E8E8E8" },
   colorDotSelected: { borderColor: "#FFB703", transform: [{ scale: 1.2 }] },
+  eraserBtn:  { width: 40, height: 40, borderRadius: 20, backgroundColor: "#EFEFEF", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "transparent" },
+  eraserBtnSelected: { backgroundColor: "#FFB703", borderColor: "#FFB703" },
+  sizeRow:    { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 10 },
+  sizeBtn:    { width: 44, height: 40, borderRadius: 12, backgroundColor: "#EFEFEF", alignItems: "center", justifyContent: "center" },
+  sizeBtnSelected: { backgroundColor: "#FFB703" },
   actionRow:  { flexDirection: "row", gap: 8 },
   btn:        { flex: 1, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   navBtn:     { backgroundColor: "#FFB703", shadowColor: "#FFB703", shadowOpacity: 0.3, shadowOffset: { width: 0, height: 3 }, shadowRadius: 6, elevation: 3 },

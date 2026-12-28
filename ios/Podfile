@@ -13,7 +13,7 @@ install! 'cocoapods',
 
 prepare_react_native_project!
 
-target 'ScribbleApp' do
+target 'ScribbleStories' do
   use_expo_modules!
 
   if ENV['EXPO_USE_COMMUNITY_AUTOLINKING'] == '1'
@@ -43,6 +43,15 @@ target 'ScribbleApp' do
   )
 
   post_install do |installer|
+    # --- FMT_CONSTEVAL_FIX: fmt fails under Apple clang 21 (Xcode 26); force runtime validation ---
+    fmt_base = File.join(installer.sandbox.root, 'fmt', 'include', 'fmt', 'base.h')
+    if File.exist?(fmt_base)
+      text = File.read(fmt_base)
+      unless text.include?('FMT_CONSTEVAL_FIX_APPLIED')
+        text.sub!("#if FMT_USE_CONSTEVAL", "#undef FMT_USE_CONSTEVAL\n#define FMT_USE_CONSTEVAL 0 /* FMT_CONSTEVAL_FIX_APPLIED */\n#if FMT_USE_CONSTEVAL")
+        File.write(fmt_base, text)
+      end
+    end
     react_native_post_install(
       installer,
       config[:reactNativePath],

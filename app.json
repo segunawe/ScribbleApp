@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ScribbleApp",
+    "name": "Scribble Stories",
     "slug": "ScribbleApp",
     "version": "1.0.1",
     "orientation": "portrait",
@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#FFB703"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -24,17 +24,18 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.scribbleapp.ScribbleApp",
       "buildNumber": "1",
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#FFB703"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.scribbleapp.ScribbleApp",
-      "versionCode": 1,
-      "googleServicesFile": "./google-services.json"
+      "versionCode": 1
     },
     "web": {
       "bundler": "metro",
@@ -43,14 +44,7 @@
     },
     "plugins": [
       "expo-router",
-      "@react-native-firebase/app",
-      "@react-native-firebase/auth",
-      [
-        "@react-native-google-signin/google-signin",
-        {
-          "iosUrlScheme": "com.googleusercontent.apps.129152171516-34296cb6lp5irc6hvsfni5pk5d9aqm44"
-        }
-      ],
+      "./plugins/withFmtConstevalFix",
       [
         "expo-media-library",
         {
@@ -63,9 +57,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 240,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#FFB703"
         }
       ],
       [

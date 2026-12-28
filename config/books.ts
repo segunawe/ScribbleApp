@@ -40,18 +40,4 @@ export const BOOKS: Book[] = [
       require("../assets/Back_Cover.png"),
     ],
   },
-  {
-    id:     "book-2",
-    title:  "Coming Soon",
-    cover:  null,
-    status: "locked",
-    pages:  [],
-  },
-  {
-    id:     "book-3",
-    title:  "Coming Soon",
-    cover:  null,
-    status: "locked",
-    pages:  [],
-  },
 ];
