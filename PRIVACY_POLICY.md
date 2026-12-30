@@ -1,6 +1,6 @@
 # Privacy Policy — Scribble Stories
 
-**Last updated: 15 August 2026**
+**Last updated: 29 December 2026**
 
 Scribble Stories ("the app," "we," "us") is a drawing app for young children.
 This policy explains how the app handles information. In short: **we do not
