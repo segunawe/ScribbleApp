@@ -7,7 +7,7 @@ App name: **Scribble Stories**
 iOS bundle ID: `com.scribbleapp.ScribbleApp`
 Android package: `com.scribbleapp.ScribbleApp`
 Support email: DuceINV@gmail.com
-Privacy policy: host `PRIVACY_POLICY.md` and use its public URL (see "Before you submit").
+Privacy policy URL: **https://segunawe.github.io/ScribbleApp/** (live ✅)
 
 ---
 
@@ -139,10 +139,7 @@ Just open the app and draw. That's it.
 
 ## 3. Before you submit (blocking items)
 
-1. **Host the privacy policy.** Both stores require a public URL. Easiest free
-   options: GitHub Pages, Netlify, or a Notion public page. Paste the URL into
-   both listings. (Google *requires* it for child-directed apps; Apple requires
-   it for all apps.)
+1. ✅ **Privacy policy hosted** — https://segunawe.github.io/ScribbleApp/ (GitHub Pages). Paste this URL into both store listings.
 2. **Fill real IDs in `eas.json`** (`submit.production.ios`): `ascAppId`,
    `appleId`, `appleTeamId`; and add `service-account.json` for Android.
 3. **Screenshots.**
