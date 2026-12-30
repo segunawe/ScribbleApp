@@ -145,8 +145,13 @@ Just open the app and draw. That's it.
    it for all apps.)
 2. **Fill real IDs in `eas.json`** (`submit.production.ios`): `ascAppId`,
    `appleId`, `appleTeamId`; and add `service-account.json` for Android.
-3. **Screenshots** (still to do): iPhone 6.7", iPhone 6.5", 12.9" iPad (since the
-   app supports tablet), plus Android phone + 7"/10" tablet.
+3. **Screenshots.**
+   - ✅ iOS **done** — captured from a Release build in `store-assets/screenshots/`:
+     iPhone 6.9" (1320×2868, 6 shots) and iPad 13" (2064×2752, 5 shots). These are
+     the current App Store Connect slots; upload 3–5 of each.
+   - ⬜ Android **pending** — needs a phone screenshot (min 2). Note the iOS 6.9"
+     shots are ~2.17:1 and exceed Google Play's 2:1 limit, so Android needs its own
+     capture (real device or emulator).
 4. **Feature graphic** (Google, 1024×500) and any promo art.
 
 ## 4. Copy-paste quick facts
